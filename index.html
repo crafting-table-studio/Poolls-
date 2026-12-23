@@ -1096,9 +1096,149 @@
         return tex;
       }
 
+      function createRustPatinaTextures() {
+        const size = 256;
+        const cCanvas = document.createElement("canvas");
+        cCanvas.width = size;
+        cCanvas.height = size;
+        const cctx = cCanvas.getContext("2d");
+
+        const rCanvas = document.createElement("canvas");
+        rCanvas.width = size;
+        rCanvas.height = size;
+        const rctx = rCanvas.getContext("2d");
+
+        // Brushed weathered steel base
+        cctx.fillStyle = "#9aa09e";
+        cctx.fillRect(0, 0, size, size);
+        rctx.fillStyle = "rgb(82, 82, 82)";
+        rctx.fillRect(0, 0, size, size);
+
+        let seed = 7331;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+
+        // Fine brushed steel streaks
+        for (let i = 0; i < 180; i++) {
+          const y = rand() * size;
+          const v = 132 + Math.round((rand() - 0.5) * 32);
+          cctx.fillStyle = `rgba(${v},${v + 2},${v + 1},0.22)`;
+          cctx.fillRect(0, y, size, 1.2);
+        }
+
+        // Organic oxidation & burnt-umber rust clusters
+        const rustTones = [
+          [112, 56, 29],
+          [142, 74, 38],
+          [84, 41, 22],
+          [166, 98, 52],
+        ];
+        for (let i = 0; i < 120; i++) {
+          const cx = rand() * size;
+          const cy = rand() * size;
+          const rad = 4 + rand() * 20;
+          const tone = rustTones[i % rustTones.length];
+          const alpha = 0.22 + rand() * 0.42;
+
+          const grad = cctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+          grad.addColorStop(0, `rgba(${tone[0]},${tone[1]},${tone[2]},${alpha})`);
+          grad.addColorStop(0.65, `rgba(${tone[0]},${tone[1]},${tone[2]},${alpha * 0.45})`);
+          grad.addColorStop(1, `rgba(${tone[0]},${tone[1]},${tone[2]},0)`);
+          cctx.fillStyle = grad;
+          cctx.beginPath();
+          cctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          cctx.fill();
+
+          const rVal = Math.round(205 + rand() * 40);
+          const rGrad = rctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+          rGrad.addColorStop(0, `rgba(${rVal},${rVal},${rVal},${Math.min(0.9, alpha * 1.4)})`);
+          rGrad.addColorStop(1, `rgba(${rVal},${rVal},${rVal},0)`);
+          rctx.fillStyle = rGrad;
+          rctx.beginPath();
+          rctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          rctx.fill();
+        }
+
+        // Vertical damp drip trails
+        for (let i = 0; i < 42; i++) {
+          const x = rand() * size;
+          const y = rand() * size;
+          const h = 14 + rand() * 52;
+          cctx.fillStyle = "rgba(96, 48, 24, 0.22)";
+          cctx.fillRect(x, y, 1.5 + rand() * 2, h);
+        }
+
+        const map = new THREE.CanvasTexture(cCanvas);
+        map.wrapS = THREE.RepeatWrapping;
+        map.wrapT = THREE.RepeatWrapping;
+        map.anisotropy = maxAniso;
+        map.colorSpace = THREE.SRGBColorSpace;
+
+        const roughnessMap = new THREE.CanvasTexture(rCanvas);
+        roughnessMap.wrapS = THREE.RepeatWrapping;
+        roughnessMap.wrapT = THREE.RepeatWrapping;
+        roughnessMap.anisotropy = maxAniso;
+
+        return { map, roughnessMap };
+      }
+
+      function createAgedRustTileTexture(baseCanvas) {
+        const size = baseCanvas.width;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(baseCanvas, 0, 0);
+
+        let seed = 9187;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+
+        // Subtle warm rust & mineral waterline staining along select tile seams
+        for (let i = 0; i < 65; i++) {
+          const x = rand() * size;
+          const y = rand() * size;
+          const r = 8 + rand() * 28;
+          const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+          grad.addColorStop(0, "rgba(136, 78, 44, 0.19)");
+          grad.addColorStop(0.55, "rgba(154, 96, 56, 0.08)");
+          grad.addColorStop(1, "rgba(154, 96, 56, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Faint oxide streaks downward along grout lines
+        const cellPx = size / 8;
+        for (let gx = 0; gx < 8; gx++) {
+          for (let gy = 0; gy < 8; gy++) {
+            if (rand() < 0.34) {
+              const sx = gx * cellPx + rand() * cellPx * 0.6;
+              const sy = gy * cellPx;
+              ctx.fillStyle = "rgba(122, 68, 36, 0.13)";
+              ctx.fillRect(sx, sy, 2 + rand() * 3, 10 + rand() * 24);
+            }
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = maxAniso;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
       const tileTex = createTileTextures();
       const underwaterTileTex = createUnderwaterTileTexture();
       const waterNormalTexA = createWaterNormalTexture();
+      const rustPatinaTex = createRustPatinaTextures();
+      const agedRustTileTex = createAgedRustTileTexture(tileTex.map.image);
 
       // =========================================================================
       // 4. PBR MATERIALS
@@ -1127,6 +1267,17 @@
         envMapIntensity: 0.28,
       });
 
+      const rustedCopingTileMaterial = new THREE.MeshStandardMaterial({
+        color: 0xefe9df,
+        map: agedRustTileTex,
+        roughnessMap: tileTex.roughnessMap,
+        normalMap: tileTex.normalMap,
+        normalScale: new THREE.Vector2(0.46, 0.46),
+        roughness: 0.96,
+        metalness: 0.05,
+        envMapIntensity: 0.24,
+      });
+
       const underwaterTileMaterial = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: underwaterTileTex,
@@ -1142,6 +1293,24 @@
         metalness: 0.94,
         roughness: 0.15,
         envMapIntensity: 1.18,
+      });
+
+      const weatheredSteelMaterial = new THREE.MeshStandardMaterial({
+        color: 0xc8c0b4,
+        map: rustPatinaTex.map,
+        roughnessMap: rustPatinaTex.roughnessMap,
+        metalness: 0.82,
+        roughness: 0.62,
+        envMapIntensity: 0.85,
+      });
+
+      const rustedMetalMaterial = new THREE.MeshStandardMaterial({
+        color: 0xb78b70,
+        map: rustPatinaTex.map,
+        roughnessMap: rustPatinaTex.roughnessMap,
+        metalness: 0.68,
+        roughness: 0.95,
+        envMapIntensity: 0.58,
       });
 
       const darkTrimMaterial = new THREE.MeshStandardMaterial({
@@ -1340,20 +1509,80 @@
         });
       }
 
-      function createBoxGeometryUV(w, h, d, tileSize = TILE_WORLD_UNIT) {
-        const geo = new THREE.BoxGeometry(w, h, d);
+      function makeRoundedRectShape(w, h, r) {
+        const hw = w * 0.5;
+        const hh = h * 0.5;
+        const rad = Math.max(0.002, Math.min(r, hw * 0.44, hh * 0.44));
+        const s = new THREE.Shape();
+        s.moveTo(-hw + rad, -hh);
+        s.lineTo(hw - rad, -hh);
+        s.quadraticCurveTo(hw, -hh, hw, -hh + rad);
+        s.lineTo(hw, hh - rad);
+        s.quadraticCurveTo(hw, hh, hw - rad, hh);
+        s.lineTo(-hw + rad, hh);
+        s.quadraticCurveTo(-hw, hh, -hw, hh - rad);
+        s.lineTo(-hw, -hh + rad);
+        s.quadraticCurveTo(-hw, -hh, -hw + rad, -hh);
+        return s;
+      }
+
+      function createBoxGeometryUV(w, h, d, tileSize = TILE_WORLD_UNIT, bevelOpts = null) {
+        let geo;
+        const r = bevelOpts ? bevelOpts.r || 0 : 0;
+        const roundX = bevelOpts ? bevelOpts.roundX !== false : true;
+        const roundZ = bevelOpts ? bevelOpts.roundZ !== false : true;
+
+        if (r > 0.004 && roundX && roundZ && w >= 0.09 && h >= 0.09 && d >= 0.09) {
+          const b = Math.min(r, w * 0.2, h * 0.22, d * 0.2);
+          const innerW = Math.max(0.01, w - b * 2);
+          const innerH = Math.max(0.01, h - b * 2);
+          const innerD = Math.max(0.01, d - b * 2);
+          const shape = makeRoundedRectShape(innerW, innerH, b * 1.25);
+          geo = new THREE.ExtrudeGeometry(shape, {
+            depth: innerD,
+            bevelEnabled: true,
+            bevelThickness: b,
+            bevelSize: b,
+            bevelSegments: 2,
+            curveSegments: 3,
+          });
+          geo.translate(0, 0, -innerD * 0.5);
+        } else if (r > 0.004 && roundX && !roundZ && w >= 0.09 && h >= 0.09 && h < 3.6) {
+          const cr = Math.min(r * 1.4, w * 0.2, h * 0.34);
+          const shape = makeRoundedRectShape(w, h, cr);
+          geo = new THREE.ExtrudeGeometry(shape, {
+            depth: d,
+            bevelEnabled: false,
+            curveSegments: 3,
+          });
+          geo.translate(0, 0, -d * 0.5);
+        } else if (r > 0.004 && !roundX && roundZ && d >= 0.09 && h >= 0.09 && h < 3.6) {
+          const cr = Math.min(r * 1.4, d * 0.2, h * 0.34);
+          const shape = makeRoundedRectShape(d, h, cr);
+          geo = new THREE.ExtrudeGeometry(shape, {
+            depth: w,
+            bevelEnabled: false,
+            curveSegments: 3,
+          });
+          geo.translate(0, 0, -w * 0.5);
+          geo.rotateY(Math.PI / 2);
+        } else {
+          geo = new THREE.BoxGeometry(w, h, d);
+        }
+
         const pos = geo.attributes.position;
         const norm = geo.attributes.normal;
         const uv = geo.attributes.uv;
         for (let i = 0; i < pos.count; i++) {
           const nx = Math.abs(norm.getX(i));
           const ny = Math.abs(norm.getY(i));
+          const nz = Math.abs(norm.getZ(i));
           const x = pos.getX(i);
           const y = pos.getY(i);
           const z = pos.getZ(i);
-          if (ny > 0.5) {
+          if (ny >= nx && ny >= nz) {
             uv.setXY(i, (x + w * 0.5) / tileSize, (z + d * 0.5) / tileSize);
-          } else if (nx > 0.5) {
+          } else if (nx >= nz) {
             uv.setXY(i, (z + d * 0.5) / tileSize, (y + h * 0.5) / tileSize);
           } else {
             uv.setXY(i, (x + w * 0.5) / tileSize, (y + h * 0.5) / tileSize);
@@ -1368,7 +1597,14 @@
         const h = Math.abs(y2 - y1);
         const d = Math.abs(z2 - z1);
         if (w < 0.001 || h < 0.001 || d < 0.001) return null;
-        const geo = createBoxGeometryUV(w, h, d);
+        const roundRadius = options.soft === false ? 0 : (options.roundRadius ?? 0.042);
+        const roundX = w < 15.6 && !options.noRoundX;
+        const roundZ = d < 15.6 && !options.noRoundZ;
+        const geo = createBoxGeometryUV(w, h, d, TILE_WORLD_UNIT, {
+          r: roundRadius,
+          roundX,
+          roundZ,
+        });
         ctx.disposables.push(geo);
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5);
@@ -1413,8 +1649,8 @@
         const geo = new THREE.ExtrudeGeometry(shape, {
           depth: thickness,
           bevelEnabled: true,
-          bevelThickness: 0.025,
-          bevelSize: 0.02,
+          bevelThickness: 0.034,
+          bevelSize: 0.03,
           bevelSegments: 2,
           curveSegments: 24,
         });
@@ -1460,13 +1696,25 @@
         (parent || ctx.group).add(mesh);
       }
 
-      function addHandrail(ctx, points, height = 0.86, addCollision = true) {
+      const sharedLadderRungGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.54, 10);
+      sharedLadderRungGeo.rotateZ(Math.PI / 2);
+      const sharedDrainGeo = new THREE.BoxGeometry(0.42, 0.022, 0.42);
+
+      function addHandrail(ctx, points, height = 0.86, addCollision = true, forceRusted = null) {
         const railGroup = new THREE.Group();
         const radius = 0.025;
-
-        const topPts = points.map((p) => new THREE.Vector3(p.x, p.y + height, p.z));
         const first = points[0];
         const last = points[points.length - 1];
+        const isRusted =
+          forceRusted !== null
+            ? forceRusted
+            : Math.abs(Math.round(first.x * 5 + first.z * 3)) % 7 < 2;
+        const tubeMat = isRusted ? weatheredSteelMaterial : chromeMaterial;
+        const flangeMat = isRusted || Math.abs(Math.round(first.x * 3 - first.z * 7)) % 5 === 0
+          ? rustedMetalMaterial
+          : chromeMaterial;
+
+        const topPts = points.map((p) => new THREE.Vector3(p.x, p.y + height, p.z));
         const fullTopPts = [
           new THREE.Vector3(first.x, first.y, first.z),
           new THREE.Vector3(first.x, first.y + height * 0.86, first.z),
@@ -1478,7 +1726,7 @@
         const topCurve = new THREE.CatmullRomCurve3(fullTopPts, false, "catmullrom", 0.14);
         const topGeo = new THREE.TubeGeometry(topCurve, Math.max(18, points.length * 10), radius, 10, false);
         ctx.disposables.push(topGeo);
-        const topMesh = new THREE.Mesh(topGeo, chromeMaterial);
+        const topMesh = new THREE.Mesh(topGeo, tubeMat);
         topMesh.castShadow = true;
         railGroup.add(topMesh);
 
@@ -1487,16 +1735,16 @@
           const midCurve = new THREE.CatmullRomCurve3(midPts, false, "catmullrom", 0.1);
           const midGeo = new THREE.TubeGeometry(midCurve, Math.max(12, points.length * 8), radius * 0.72, 8, false);
           ctx.disposables.push(midGeo);
-          railGroup.add(new THREE.Mesh(midGeo, chromeMaterial));
+          railGroup.add(new THREE.Mesh(midGeo, tubeMat));
         }
 
         points.forEach((p, idx) => {
-          const flange = new THREE.Mesh(sharedFlangeGeo, chromeMaterial);
+          const flange = new THREE.Mesh(sharedFlangeGeo, flangeMat);
           flange.position.set(p.x, p.y + 0.011, p.z);
           railGroup.add(flange);
 
           if (idx > 0 && idx < points.length - 1) {
-            const post = new THREE.Mesh(sharedPostGeo, chromeMaterial);
+            const post = new THREE.Mesh(sharedPostGeo, tubeMat);
             post.scale.set(1, height, 1);
             post.position.set(p.x, p.y + height * 0.5, p.z);
             railGroup.add(post);
@@ -1519,6 +1767,77 @@
             );
           }
         }
+      }
+
+      function addPoolLadder(ctx, { x, z, dirX, dirZ, topY = 0, bottomY = -1.45, rusted = true }) {
+        const tx = -dirZ;
+        const tz = dirX;
+        const hw = 0.27;
+        const poolOffset = 0.22;
+        const deckOffset = -0.34;
+        const bottomEnd = Math.min(topY - 0.45, bottomY + 0.14);
+        const railMat = rusted ? weatheredSteelMaterial : chromeMaterial;
+        const rungMat = rustedMetalMaterial;
+
+        const ladderGroup = new THREE.Group();
+        [-1, 1].forEach((side) => {
+          const rx = x + tx * hw * side;
+          const rz = z + tz * hw * side;
+
+          const flange = new THREE.Mesh(sharedFlangeGeo, rungMat);
+          flange.position.set(rx + dirX * deckOffset, topY + 0.011, rz + dirZ * deckOffset);
+          ladderGroup.add(flange);
+
+          const curve = new THREE.CatmullRomCurve3(
+            [
+              new THREE.Vector3(rx + dirX * deckOffset, topY, rz + dirZ * deckOffset),
+              new THREE.Vector3(rx + dirX * (deckOffset * 0.92), topY + 0.56, rz + dirZ * (deckOffset * 0.92)),
+              new THREE.Vector3(rx - dirX * 0.1, topY + 0.72, rz - dirZ * 0.1),
+              new THREE.Vector3(rx + dirX * poolOffset, topY + 0.62, rz + dirZ * poolOffset),
+              new THREE.Vector3(rx + dirX * poolOffset, topY + 0.18, rz + dirZ * poolOffset),
+              new THREE.Vector3(rx + dirX * poolOffset, bottomEnd, rz + dirZ * poolOffset),
+            ],
+            false,
+            "catmullrom",
+            0.18
+          );
+          const railGeo = new THREE.TubeGeometry(curve, 22, 0.022, 8, false);
+          ctx.disposables.push(railGeo);
+          const railMesh = new THREE.Mesh(railGeo, railMat);
+          railMesh.castShadow = true;
+          ladderGroup.add(railMesh);
+        });
+
+        const rungYaw = Math.atan2(dirX, dirZ);
+        for (let ry = topY - 0.2; ry >= bottomEnd + 0.12; ry -= 0.28) {
+          const rung = new THREE.Mesh(sharedLadderRungGeo, rungMat);
+          rung.position.set(x + dirX * poolOffset, ry, z + dirZ * poolOffset);
+          rung.rotation.y = rungYaw;
+          rung.castShadow = true;
+          ladderGroup.add(rung);
+        }
+
+        ctx.group.add(ladderGroup);
+        ctx.ladders.push({
+          x: x + dirX * 0.24,
+          z: z + dirZ * 0.24,
+          edgeX: x,
+          edgeZ: z,
+          exitX: x - dirX * 0.58,
+          exitZ: z - dirZ * 0.58,
+          dirX,
+          dirZ,
+          topY,
+          bottomY,
+          radius: 1.08,
+        });
+      }
+
+      function addPoolDrainGrate(ctx, x, z, y) {
+        const mesh = new THREE.Mesh(sharedDrainGeo, rustedMetalMaterial);
+        mesh.position.set(x, y + 0.008, z);
+        mesh.receiveShadow = true;
+        ctx.group.add(mesh);
       }
 
       function addCeilingPanel(ctx, x, y, z, w, d, lightIntensity = 12.0, lightDist = 17, angle = Math.PI * 0.42) {
@@ -1565,10 +1884,12 @@
 
       function addPillar(ctx, cx, cz, size, height, yBase = 0) {
         const half = size * 0.5;
+        const hasRustPlinth = Math.abs(Math.round(cx * 3 + cz * 7)) % 10 < 3;
         addTiledBox(ctx, cx - half, cx + half, yBase, yBase + height, cz - half, cz + half, baseTileMaterial, {
           castShadow: true,
           receiveShadow: true,
           collide: true,
+          roundRadius: 0.075,
         });
         addTiledBox(
           ctx,
@@ -1578,7 +1899,8 @@
           yBase + 0.16,
           cz - half - 0.06,
           cz + half + 0.06,
-          copingTileMaterial
+          hasRustPlinth ? rustedCopingTileMaterial : copingTileMaterial,
+          { roundRadius: 0.036 }
         );
         addTiledBox(
           ctx,
@@ -1588,7 +1910,8 @@
           yBase + height,
           cz - half - 0.05,
           cz + half + 0.05,
-          copingTileMaterial
+          copingTileMaterial,
+          { roundRadius: 0.036 }
         );
       }
 
@@ -2178,6 +2501,7 @@
           southCapGroup: new THREE.Group(),
           colliders: [],
           floorZones: [],
+          ladders: [],
           lightSlots: [],
           teleportGates: [],
           disposables: [],
@@ -2323,22 +2647,30 @@
         } else if (kind === "arched_causeway") {
           const alongX = (doors.E || doors.W) && !doors.N && !doors.S;
           addTiledBox(ctx, cx - 8, cx + 8, -1.6, -1.4, cz - 8, cz + 8, underwaterTileMaterial);
+          addChunkFloorZone(ctx, cx - 8, cx + 8, cz - 8, cz + 8, -1.4, true, -0.08);
           addWaterPlane(ctx, cx - 8, cx + 8, cz - 8, cz + 8, -0.08, true);
 
           if (!alongX) {
             addTiledBox(ctx, cx - 2.2, cx + 2.2, -1.4, 0.03, cz - 8, cz + 8, copingTileMaterial);
             addTiledBox(ctx, cx - 2.05, cx + 2.05, -0.02, 0.035, cz - 8, cz + 8, baseTileMaterial);
             addChunkFloorZone(ctx, cx - 2.2, cx + 2.2, cz - 8, cz + 8, 0.03, false, 0);
-            addChunkCollider(ctx, cx - 8, cx - 2.22, cz - 8, cz + 8);
-            addChunkCollider(ctx, cx + 2.22, cx + 8, cz - 8, cz + 8);
 
-            [-2.1, 2.1].forEach((rx) =>
+            [-2.1, 2.1].forEach((rx) => {
               addHandrail(ctx, [
                 { x: cx + rx, y: 0.03, z: cz - 7.4 },
-                { x: cx + rx, y: 0.03, z: cz },
+                { x: cx + rx, y: 0.03, z: cz - 4.1 },
+                { x: cx + rx, y: 0.03, z: cz - 0.9 },
+              ]);
+              addHandrail(ctx, [
+                { x: cx + rx, y: 0.03, z: cz + 0.9 },
+                { x: cx + rx, y: 0.03, z: cz + 4.1 },
                 { x: cx + rx, y: 0.03, z: cz + 7.4 },
-              ])
-            );
+              ]);
+            });
+            addPoolLadder(ctx, { x: cx - 2.2, z: cz, dirX: -1, dirZ: 0, topY: 0.03, bottomY: -1.4, rusted: true });
+            addPoolLadder(ctx, { x: cx + 2.2, z: cz, dirX: 1, dirZ: 0, topY: 0.03, bottomY: -1.4, rusted: true });
+            addPoolDrainGrate(ctx, cx - 5.2, cz, -1.4);
+            addPoolDrainGrate(ctx, cx + 5.2, cz, -1.4);
 
             [[-4.8, -4.4], [4.8, -4.4], [-4.8, 4.4], [4.8, 4.4]].forEach(([px, pz]) =>
               addPillar(ctx, cx + px, cz + pz, 0.96, H + 1.4, -1.4)
@@ -2353,16 +2685,23 @@
             addTiledBox(ctx, cx - 8, cx + 8, -1.4, 0.03, cz - 2.2, cz + 2.2, copingTileMaterial);
             addTiledBox(ctx, cx - 8, cx + 8, -0.02, 0.035, cz - 2.05, cz + 2.05, baseTileMaterial);
             addChunkFloorZone(ctx, cx - 8, cx + 8, cz - 2.2, cz + 2.2, 0.03, false, 0);
-            addChunkCollider(ctx, cx - 8, cx + 8, cz - 8, cz - 2.22);
-            addChunkCollider(ctx, cx - 8, cx + 8, cz + 2.22, cz + 8);
 
-            [-2.1, 2.1].forEach((rz) =>
+            [-2.1, 2.1].forEach((rz) => {
               addHandrail(ctx, [
                 { x: cx - 7.4, y: 0.03, z: cz + rz },
-                { x: cx, y: 0.03, z: cz + rz },
+                { x: cx - 4.1, y: 0.03, z: cz + rz },
+                { x: cx - 0.9, y: 0.03, z: cz + rz },
+              ]);
+              addHandrail(ctx, [
+                { x: cx + 0.9, y: 0.03, z: cz + rz },
+                { x: cx + 4.1, y: 0.03, z: cz + rz },
                 { x: cx + 7.4, y: 0.03, z: cz + rz },
-              ])
-            );
+              ]);
+            });
+            addPoolLadder(ctx, { x: cx, z: cz - 2.2, dirX: 0, dirZ: -1, topY: 0.03, bottomY: -1.4, rusted: true });
+            addPoolLadder(ctx, { x: cx, z: cz + 2.2, dirX: 0, dirZ: 1, topY: 0.03, bottomY: -1.4, rusted: true });
+            addPoolDrainGrate(ctx, cx, cz - 5.2, -1.4);
+            addPoolDrainGrate(ctx, cx, cz + 5.2, -1.4);
 
             [[-4.4, -4.8], [-4.4, 4.8], [4.4, -4.8], [4.4, 4.8]].forEach(([px, pz]) =>
               addPillar(ctx, cx + px, cz + pz, 0.96, H + 1.4, -1.4)
@@ -2496,65 +2835,79 @@
           );
         } else if (kind === "cross_bridge") {
           addTiledBox(ctx, cx - 8, cx + 8, -1.65, -1.45, cz - 8, cz + 8, underwaterTileMaterial);
+          addChunkFloorZone(ctx, cx - 8, cx + 8, cz - 8, cz + 8, -1.45, true, -0.09);
           addWaterPlane(ctx, cx - 8, cx + 8, cz - 8, cz + 8, -0.09, true);
 
           addTiledBox(ctx, cx - 2.6, cx + 2.6, -1.45, 0.03, cz - 2.6, cz + 2.6, copingTileMaterial);
           addTiledBox(ctx, cx - 2.45, cx + 2.45, -0.02, 0.035, cz - 2.45, cz + 2.45, baseTileMaterial);
           addChunkFloorZone(ctx, cx - 2.6, cx + 2.6, cz - 2.6, cz + 2.6, 0.03, false, 0);
 
-          // Deep-water corner colliders
-          addChunkCollider(ctx, cx - 8, cx - 2.6, cz - 8, cz - 2.6);
-          addChunkCollider(ctx, cx + 2.6, cx + 8, cz - 8, cz - 2.6);
-          addChunkCollider(ctx, cx - 8, cx - 2.6, cz + 2.6, cz + 8);
-          addChunkCollider(ctx, cx + 2.6, cx + 8, cz + 2.6, cz + 8);
-
+          let ladderCount = 0;
           if (doors.N) {
             addTiledBox(ctx, cx - 1.75, cx + 1.75, -1.45, 0.03, cz - 8, cz - 2.6, copingTileMaterial);
             addChunkFloorZone(ctx, cx - 1.75, cx + 1.75, cz - 8, cz - 2.6, 0.03, false, 0);
-            addChunkCollider(ctx, cx - 2.6, cx - 1.78, cz - 8, cz - 2.6);
-            addChunkCollider(ctx, cx + 1.78, cx + 2.6, cz - 8, cz - 2.6);
-            [-1.65, 1.65].forEach((rx) =>
-              addHandrail(ctx, [
-                { x: cx + rx, y: 0.03, z: cz - 7.5 },
-                { x: cx + rx, y: 0.03, z: cz - 5.1 },
-                { x: cx + rx, y: 0.03, z: cz - 2.7 },
-              ])
-            );
+            addHandrail(ctx, [
+              { x: cx - 1.65, y: 0.03, z: cz - 7.5 },
+              { x: cx - 1.65, y: 0.03, z: cz - 5.1 },
+              { x: cx - 1.65, y: 0.03, z: cz - 2.7 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 1.65, y: 0.03, z: cz - 7.5 },
+              { x: cx + 1.65, y: 0.03, z: cz - 6.0 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 1.65, y: 0.03, z: cz - 4.35 },
+              { x: cx + 1.65, y: 0.03, z: cz - 2.7 },
+            ]);
+            addPoolLadder(ctx, { x: cx + 1.75, z: cz - 5.2, dirX: 1, dirZ: 0, topY: 0.03, bottomY: -1.45, rusted: true });
+            ladderCount++;
           } else {
-            addChunkCollider(ctx, cx - 2.6, cx + 2.6, cz - 8, cz - 2.6);
             addHandrail(ctx, [
               { x: cx - 2.45, y: 0.03, z: cz - 2.52 },
-              { x: cx, y: 0.03, z: cz - 2.52 },
+              { x: cx - 0.85, y: 0.03, z: cz - 2.52 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 0.85, y: 0.03, z: cz - 2.52 },
               { x: cx + 2.45, y: 0.03, z: cz - 2.52 },
             ]);
+            addPoolLadder(ctx, { x: cx, z: cz - 2.6, dirX: 0, dirZ: -1, topY: 0.03, bottomY: -1.45, rusted: true });
+            ladderCount++;
           }
 
           if (doors.S) {
             addTiledBox(ctx, cx - 1.75, cx + 1.75, -1.45, 0.03, cz + 2.6, cz + 8, copingTileMaterial);
             addChunkFloorZone(ctx, cx - 1.75, cx + 1.75, cz + 2.6, cz + 8, 0.03, false, 0);
-            addChunkCollider(ctx, cx - 2.6, cx - 1.78, cz + 2.6, cz + 8);
-            addChunkCollider(ctx, cx + 1.78, cx + 2.6, cz + 2.6, cz + 8);
-            [-1.65, 1.65].forEach((rx) =>
-              addHandrail(ctx, [
-                { x: cx + rx, y: 0.03, z: cz + 2.7 },
-                { x: cx + rx, y: 0.03, z: cz + 5.1 },
-                { x: cx + rx, y: 0.03, z: cz + 7.5 },
-              ])
-            );
+            addHandrail(ctx, [
+              { x: cx + 1.65, y: 0.03, z: cz + 2.7 },
+              { x: cx + 1.65, y: 0.03, z: cz + 5.1 },
+              { x: cx + 1.65, y: 0.03, z: cz + 7.5 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx - 1.65, y: 0.03, z: cz + 2.7 },
+              { x: cx - 1.65, y: 0.03, z: cz + 4.35 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx - 1.65, y: 0.03, z: cz + 6.0 },
+              { x: cx - 1.65, y: 0.03, z: cz + 7.5 },
+            ]);
+            addPoolLadder(ctx, { x: cx - 1.75, z: cz + 5.2, dirX: -1, dirZ: 0, topY: 0.03, bottomY: -1.45, rusted: true });
+            ladderCount++;
           } else {
-            addChunkCollider(ctx, cx - 2.6, cx + 2.6, cz + 2.6, cz + 8);
             addHandrail(ctx, [
               { x: cx - 2.45, y: 0.03, z: cz + 2.52 },
-              { x: cx, y: 0.03, z: cz + 2.52 },
+              { x: cx - 0.85, y: 0.03, z: cz + 2.52 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 0.85, y: 0.03, z: cz + 2.52 },
               { x: cx + 2.45, y: 0.03, z: cz + 2.52 },
             ]);
+            addPoolLadder(ctx, { x: cx, z: cz + 2.6, dirX: 0, dirZ: 1, topY: 0.03, bottomY: -1.45, rusted: true });
+            ladderCount++;
           }
 
           if (doors.W) {
             addTiledBox(ctx, cx - 8, cx - 2.6, -1.45, 0.03, cz - 1.75, cz + 1.75, copingTileMaterial);
             addChunkFloorZone(ctx, cx - 8, cx - 2.6, cz - 1.75, cz + 1.75, 0.03, false, 0);
-            addChunkCollider(ctx, cx - 8, cx - 2.6, cz - 2.6, cz - 1.78);
-            addChunkCollider(ctx, cx - 8, cx - 2.6, cz + 1.78, cz + 2.6);
             [-1.65, 1.65].forEach((rz) =>
               addHandrail(ctx, [
                 { x: cx - 7.5, y: 0.03, z: cz + rz },
@@ -2563,19 +2916,21 @@
               ])
             );
           } else {
-            addChunkCollider(ctx, cx - 8, cx - 2.6, cz - 2.6, cz + 2.6);
             addHandrail(ctx, [
               { x: cx - 2.52, y: 0.03, z: cz - 2.45 },
-              { x: cx - 2.52, y: 0.03, z: cz },
+              { x: cx - 2.52, y: 0.03, z: cz - 0.85 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx - 2.52, y: 0.03, z: cz + 0.85 },
               { x: cx - 2.52, y: 0.03, z: cz + 2.45 },
             ]);
+            addPoolLadder(ctx, { x: cx - 2.6, z: cz, dirX: -1, dirZ: 0, topY: 0.03, bottomY: -1.45, rusted: true });
+            ladderCount++;
           }
 
           if (doors.E) {
             addTiledBox(ctx, cx + 2.6, cx + 8, -1.45, 0.03, cz - 1.75, cz + 1.75, copingTileMaterial);
             addChunkFloorZone(ctx, cx + 2.6, cx + 8, cz - 1.75, cz + 1.75, 0.03, false, 0);
-            addChunkCollider(ctx, cx + 2.6, cx + 8, cz - 2.6, cz - 1.78);
-            addChunkCollider(ctx, cx + 2.6, cx + 8, cz + 1.78, cz + 2.6);
             [-1.65, 1.65].forEach((rz) =>
               addHandrail(ctx, [
                 { x: cx + 2.7, y: 0.03, z: cz + rz },
@@ -2584,13 +2939,23 @@
               ])
             );
           } else {
-            addChunkCollider(ctx, cx + 2.6, cx + 8, cz - 2.6, cz + 2.6);
             addHandrail(ctx, [
               { x: cx + 2.52, y: 0.03, z: cz - 2.45 },
-              { x: cx + 2.52, y: 0.03, z: cz },
+              { x: cx + 2.52, y: 0.03, z: cz - 0.85 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 2.52, y: 0.03, z: cz + 0.85 },
               { x: cx + 2.52, y: 0.03, z: cz + 2.45 },
             ]);
+            addPoolLadder(ctx, { x: cx + 2.6, z: cz, dirX: 1, dirZ: 0, topY: 0.03, bottomY: -1.45, rusted: true });
+            ladderCount++;
           }
+          if (ladderCount === 0) {
+            addPoolLadder(ctx, { x: cx, z: cz - 2.6, dirX: 0, dirZ: -1, topY: 0.03, bottomY: -1.45, rusted: true });
+          }
+
+          addPoolDrainGrate(ctx, cx - 5.2, cz + 5.2, -1.45);
+          addPoolDrainGrate(ctx, cx + 5.2, cz - 5.2, -1.45);
 
           [[-4.9, -4.9], [4.9, -4.9], [-4.9, 4.9], [4.9, 4.9]].forEach(([px, pz]) =>
             addPillar(ctx, cx + px, cz + pz, 1.0, H + 1.45, -1.45)
@@ -2730,8 +3095,17 @@
           addTiledBox(ctx, cx + 4.4, cx + 8, -0.45, 0, cz - 4.4, cz + 4.4);
 
           addTiledBox(ctx, cx - 4.4, cx + 4.4, -1.45, -1.25, cz - 4.4, cz + 4.4, underwaterTileMaterial);
+          addChunkFloorZone(ctx, cx - 4.4, cx + 4.4, cz - 4.4, cz + 4.4, -1.25, true, -0.08);
           addWaterPlane(ctx, cx - 4.4, cx + 4.4, cz - 4.4, cz + 4.4, -0.08, true);
-          addChunkCollider(ctx, cx - 4.45, cx + 4.45, cz - 4.45, cz + 4.45);
+
+          // 4 climbable pool ladders on every edge of the scenic deep basin
+          addPoolLadder(ctx, { x: cx, z: cz - 4.4, dirX: 0, dirZ: 1, topY: 0, bottomY: -1.25, rusted: true });
+          addPoolLadder(ctx, { x: cx, z: cz + 4.4, dirX: 0, dirZ: -1, topY: 0, bottomY: -1.25, rusted: true });
+          addPoolLadder(ctx, { x: cx - 4.4, z: cz, dirX: 1, dirZ: 0, topY: 0, bottomY: -1.25, rusted: true });
+          addPoolLadder(ctx, { x: cx + 4.4, z: cz, dirX: -1, dirZ: 0, topY: 0, bottomY: -1.25, rusted: true });
+          addPoolDrainGrate(ctx, cx - 2.6, cz - 2.6, -1.25);
+          addPoolDrainGrate(ctx, cx + 2.6, cz + 2.6, -1.25);
+
           // Sculptural monolith rising from quiet water
           addPillar(ctx, cx, cz, 1.35, 3.6, -1.25);
 
@@ -2899,6 +3273,7 @@
           southCapGroup: new THREE.Group(),
           colliders: [],
           floorZones: [],
+          ladders: [],
           lightSlots: [],
           teleportGates: [],
           disposables: [],
@@ -3034,16 +3409,27 @@
               ]);
             });
           } else {
-            // Deep sunken pool with coping border & side safety handrails
+            // Deep sunken pool (enterable!) with weathered coping, resting ledges, and ladders
             addTiledBox(ctx, cx - 4.6, cx + 4.6, -1.65, -1.45, cz - 4.6, cz + 4.6, underwaterTileMaterial);
-            addTiledBox(ctx, cx - 4.6, cx - 4.42, -1.45, 0.08, cz - 4.6, cz + 4.6, copingTileMaterial);
-            addTiledBox(ctx, cx + 4.42, cx + 4.6, -1.45, 0.08, cz - 4.6, cz + 4.6, copingTileMaterial);
+            addTiledBox(ctx, cx - 4.6, cx - 4.42, -1.45, 0.08, cz - 4.6, cz + 4.6, rustedCopingTileMaterial);
+            addTiledBox(ctx, cx + 4.42, cx + 4.6, -1.45, 0.08, cz - 4.6, cz + 4.6, rustedCopingTileMaterial);
             addTiledBox(ctx, cx - 4.42, cx + 4.42, -1.45, 0.08, cz - 4.6, cz - 4.42, copingTileMaterial);
             addTiledBox(ctx, cx - 4.42, cx + 4.42, -1.45, 0.08, cz + 4.42, cz + 4.6, copingTileMaterial);
-            // Submerged underwater resting ledge inside north edge
-            addTiledBox(ctx, cx - 4.42, cx + 4.42, -1.45, -0.75, cz - 4.42, cz - 3.85, underwaterTileMaterial);
+
+            // Submerged underwater resting benches on north corners (center left open for ladder)
+            addTiledBox(ctx, cx - 4.42, cx - 1.2, -1.45, -0.82, cz - 4.42, cz - 3.85, underwaterTileMaterial);
+            addTiledBox(ctx, cx + 1.2, cx + 4.42, -1.45, -0.82, cz - 4.42, cz - 3.85, underwaterTileMaterial);
+
+            addChunkFloorZone(ctx, cx - 4.6, cx + 4.6, cz - 4.6, cz + 4.6, 0.08, false, 0);
+            addChunkFloorZone(ctx, cx - 4.42, cx + 4.42, cz - 4.42, cz + 4.42, -1.45, true, -0.1);
+            addChunkFloorZone(ctx, cx - 4.42, cx - 1.2, cz - 4.42, cz - 3.85, -0.82, true, -0.1);
+            addChunkFloorZone(ctx, cx + 1.2, cx + 4.42, cz - 4.42, cz - 3.85, -0.82, true, -0.1);
             addWaterPlane(ctx, cx - 4.42, cx + 4.42, cz - 4.42, cz + 4.42, -0.1, true);
-            addChunkCollider(ctx, cx - 4.5, cx + 4.5, cz - 4.5, cz + 4.5);
+
+            addPoolLadder(ctx, { x: cx, z: cz - 4.42, dirX: 0, dirZ: 1, topY: 0.08, bottomY: -1.45, rusted: true });
+            addPoolLadder(ctx, { x: cx, z: cz + 4.42, dirX: 0, dirZ: -1, topY: 0.08, bottomY: -1.45, rusted: true });
+            addPoolDrainGrate(ctx, cx - 2.4, cz + 2.2, -1.45);
+            addPoolDrainGrate(ctx, cx + 2.4, cz + 2.2, -1.45);
 
             [-4.52, 4.52].forEach((rx) => {
               addHandrail(
@@ -3054,7 +3440,7 @@
                   { x: cx + rx, y: 0.08, z: cz + 3.9 },
                 ],
                 0.84,
-                false
+                true
               );
             });
           }
@@ -3158,8 +3544,9 @@
           addPillar(ctx, cx - 6.8, cz + 6.8, 0.72, H, 0);
           addPillar(ctx, cx + 6.8, cz + 6.8, 0.72, H, 0);
         } else if (cfg.archetype === 2) {
-          // 3. PILLARED ATRIUM (raised central tile island surrounded by water + bridges)
+          // 3. PILLARED ATRIUM (raised central tile island surrounded by enterable deep water + ladders)
           addTiledBox(ctx, cx - 8, cx + 8, -1.65, -1.45, cz - 8, cz + 8, underwaterTileMaterial);
+          addChunkFloorZone(ctx, cx - 8, cx + 8, cz - 8, cz + 8, -1.45, true, -0.09);
           addWaterPlane(ctx, cx - 8, cx + 8, cz - 8, cz + 8, -0.09, true);
 
           // Raised central tile island ([-2.9, 2.9])
@@ -3174,62 +3561,76 @@
             addWaterPlane(ctx, cx - 1.15, cx + 1.15, cz - 1.15, cz + 1.15, 0.01, false);
           }
 
-          // Corner deep-water colliders
-          addChunkCollider(ctx, cx - 8, cx - 2.9, cz - 8, cz - 2.9);
-          addChunkCollider(ctx, cx + 2.9, cx + 8, cz - 8, cz - 2.9);
-          addChunkCollider(ctx, cx - 8, cx - 2.9, cz + 2.9, cz + 8);
-          addChunkCollider(ctx, cx + 2.9, cx + 8, cz + 2.9, cz + 8);
+          let atriumLadders = 0;
 
-          // North Bridge or Closed Rail
+          // North Bridge or Closed Rail + Ladder
           if (cfg.doors.N) {
             addTiledBox(ctx, cx - 1.6, cx + 1.6, -1.45, 0.03, cz - 8, cz - 2.9, copingTileMaterial);
             addChunkFloorZone(ctx, cx - 1.6, cx + 1.6, cz - 8, cz - 2.9, 0.03, false, 0);
-            addChunkCollider(ctx, cx - 2.9, cx - 1.65, cz - 8, cz - 2.9);
-            addChunkCollider(ctx, cx + 1.65, cx + 2.9, cz - 8, cz - 2.9);
-            [-1.52, 1.52].forEach((rx) =>
-              addHandrail(ctx, [
-                { x: cx + rx, y: 0.03, z: cz - 7.6 },
-                { x: cx + rx, y: 0.03, z: cz - 5.3 },
-                { x: cx + rx, y: 0.03, z: cz - 3.0 },
-              ])
-            );
+            addHandrail(ctx, [
+              { x: cx - 1.52, y: 0.03, z: cz - 7.6 },
+              { x: cx - 1.52, y: 0.03, z: cz - 5.3 },
+              { x: cx - 1.52, y: 0.03, z: cz - 3.0 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 1.52, y: 0.03, z: cz - 7.6 },
+              { x: cx + 1.52, y: 0.03, z: cz - 6.15 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 1.52, y: 0.03, z: cz - 4.55 },
+              { x: cx + 1.52, y: 0.03, z: cz - 3.0 },
+            ]);
+            addPoolLadder(ctx, { x: cx + 1.6, z: cz - 5.35, dirX: 1, dirZ: 0, topY: 0.03, bottomY: -1.45, rusted: true });
+            atriumLadders++;
           } else {
-            addChunkCollider(ctx, cx - 2.9, cx + 2.9, cz - 8, cz - 2.9);
             addHandrail(ctx, [
               { x: cx - 2.75, y: 0.04, z: cz - 2.82 },
-              { x: cx, y: 0.04, z: cz - 2.82 },
+              { x: cx - 0.85, y: 0.04, z: cz - 2.82 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 0.85, y: 0.04, z: cz - 2.82 },
               { x: cx + 2.75, y: 0.04, z: cz - 2.82 },
             ]);
+            addPoolLadder(ctx, { x: cx, z: cz - 2.9, dirX: 0, dirZ: -1, topY: 0.04, bottomY: -1.45, rusted: true });
+            atriumLadders++;
           }
 
-          // South Bridge or Closed Rail
+          // South Bridge or Closed Rail + Ladder
           if (cfg.doors.S) {
             addTiledBox(ctx, cx - 1.6, cx + 1.6, -1.45, 0.03, cz + 2.9, cz + 8, copingTileMaterial);
             addChunkFloorZone(ctx, cx - 1.6, cx + 1.6, cz + 2.9, cz + 8, 0.03, false, 0);
-            addChunkCollider(ctx, cx - 2.9, cx - 1.65, cz + 2.9, cz + 8);
-            addChunkCollider(ctx, cx + 1.65, cx + 2.9, cz + 2.9, cz + 8);
-            [-1.52, 1.52].forEach((rx) =>
-              addHandrail(ctx, [
-                { x: cx + rx, y: 0.03, z: cz + 3.0 },
-                { x: cx + rx, y: 0.03, z: cz + 5.3 },
-                { x: cx + rx, y: 0.03, z: cz + 7.6 },
-              ])
-            );
+            addHandrail(ctx, [
+              { x: cx + 1.52, y: 0.03, z: cz + 3.0 },
+              { x: cx + 1.52, y: 0.03, z: cz + 5.3 },
+              { x: cx + 1.52, y: 0.03, z: cz + 7.6 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx - 1.52, y: 0.03, z: cz + 3.0 },
+              { x: cx - 1.52, y: 0.03, z: cz + 4.55 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx - 1.52, y: 0.03, z: cz + 6.15 },
+              { x: cx - 1.52, y: 0.03, z: cz + 7.6 },
+            ]);
+            addPoolLadder(ctx, { x: cx - 1.6, z: cz + 5.35, dirX: -1, dirZ: 0, topY: 0.03, bottomY: -1.45, rusted: true });
+            atriumLadders++;
           } else {
-            addChunkCollider(ctx, cx - 2.9, cx + 2.9, cz + 2.9, cz + 8);
             addHandrail(ctx, [
               { x: cx - 2.75, y: 0.04, z: cz + 2.82 },
-              { x: cx, y: 0.04, z: cz + 2.82 },
+              { x: cx - 0.85, y: 0.04, z: cz + 2.82 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 0.85, y: 0.04, z: cz + 2.82 },
               { x: cx + 2.75, y: 0.04, z: cz + 2.82 },
             ]);
+            addPoolLadder(ctx, { x: cx, z: cz + 2.9, dirX: 0, dirZ: 1, topY: 0.04, bottomY: -1.45, rusted: true });
+            atriumLadders++;
           }
 
-          // West Bridge or Closed Rail
+          // West Bridge or Closed Rail + Ladder
           if (cfg.doors.W) {
             addTiledBox(ctx, cx - 8, cx - 2.9, -1.45, 0.03, cz - 1.6, cz + 1.6, copingTileMaterial);
             addChunkFloorZone(ctx, cx - 8, cx - 2.9, cz - 1.6, cz + 1.6, 0.03, false, 0);
-            addChunkCollider(ctx, cx - 8, cx - 2.9, cz - 2.9, cz - 1.65);
-            addChunkCollider(ctx, cx - 8, cx - 2.9, cz + 1.65, cz + 2.9);
             [-1.52, 1.52].forEach((rz) =>
               addHandrail(ctx, [
                 { x: cx - 7.6, y: 0.03, z: cz + rz },
@@ -3238,20 +3639,22 @@
               ])
             );
           } else {
-            addChunkCollider(ctx, cx - 8, cx - 2.9, cz - 2.9, cz + 2.9);
             addHandrail(ctx, [
               { x: cx - 2.82, y: 0.04, z: cz - 2.75 },
-              { x: cx - 2.82, y: 0.04, z: cz },
+              { x: cx - 2.82, y: 0.04, z: cz - 0.85 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx - 2.82, y: 0.04, z: cz + 0.85 },
               { x: cx - 2.82, y: 0.04, z: cz + 2.75 },
             ]);
+            addPoolLadder(ctx, { x: cx - 2.9, z: cz, dirX: -1, dirZ: 0, topY: 0.04, bottomY: -1.45, rusted: true });
+            atriumLadders++;
           }
 
-          // East Bridge or Closed Rail
+          // East Bridge or Closed Rail + Ladder
           if (cfg.doors.E) {
             addTiledBox(ctx, cx + 2.9, cx + 8, -1.45, 0.03, cz - 1.6, cz + 1.6, copingTileMaterial);
             addChunkFloorZone(ctx, cx + 2.9, cx + 8, cz - 1.6, cz + 1.6, 0.03, false, 0);
-            addChunkCollider(ctx, cx + 2.9, cx + 8, cz - 2.9, cz - 1.65);
-            addChunkCollider(ctx, cx + 2.9, cx + 8, cz + 1.65, cz + 2.9);
             [-1.52, 1.52].forEach((rz) =>
               addHandrail(ctx, [
                 { x: cx + 3.0, y: 0.03, z: cz + rz },
@@ -3260,13 +3663,23 @@
               ])
             );
           } else {
-            addChunkCollider(ctx, cx + 2.9, cx + 8, cz - 2.9, cz + 2.9);
             addHandrail(ctx, [
               { x: cx + 2.82, y: 0.04, z: cz - 2.75 },
-              { x: cx + 2.82, y: 0.04, z: cz },
+              { x: cx + 2.82, y: 0.04, z: cz - 0.85 },
+            ]);
+            addHandrail(ctx, [
+              { x: cx + 2.82, y: 0.04, z: cz + 0.85 },
               { x: cx + 2.82, y: 0.04, z: cz + 2.75 },
             ]);
+            addPoolLadder(ctx, { x: cx + 2.9, z: cz, dirX: 1, dirZ: 0, topY: 0.04, bottomY: -1.45, rusted: true });
+            atriumLadders++;
           }
+
+          if (atriumLadders === 0) {
+            addPoolLadder(ctx, { x: cx, z: cz - 2.9, dirX: 0, dirZ: -1, topY: 0.04, bottomY: -1.45, rusted: true });
+          }
+          addPoolDrainGrate(ctx, cx - 5.2, cz - 5.2, -1.45);
+          addPoolDrainGrate(ctx, cx + 5.2, cz + 5.2, -1.45);
 
           // 4 Tall columns rising from the deep basin
           [
@@ -3350,10 +3763,17 @@
             addTiledBox(ctx, cx - 4.5, cx + 4.5, -1.5, -1.3, cz - 4.5, cz + 4.5, underwaterTileMaterial);
             addTiledBox(ctx, cx - 4.5, cx - 4.34, -1.3, 0.06, cz - 4.5, cz + 4.5, copingTileMaterial);
             addTiledBox(ctx, cx + 4.34, cx + 4.5, -1.3, 0.06, cz - 4.5, cz + 4.5, copingTileMaterial);
-            addTiledBox(ctx, cx - 4.34, cx + 4.34, -1.3, 0.06, cz - 4.5, cz - 4.34, copingTileMaterial);
-            addTiledBox(ctx, cx - 4.34, cx + 4.34, -1.3, 0.06, cz + 4.34, cz + 4.5, copingTileMaterial);
+            addTiledBox(ctx, cx - 4.34, cx + 4.34, -1.3, 0.06, cz - 4.5, cz - 4.34, rustedCopingTileMaterial);
+            addTiledBox(ctx, cx - 4.34, cx + 4.34, -1.3, 0.06, cz + 4.34, cz + 4.5, rustedCopingTileMaterial);
+
+            addChunkFloorZone(ctx, cx - 4.5, cx + 4.5, cz - 4.5, cz + 4.5, 0.06, false, 0);
+            addChunkFloorZone(ctx, cx - 4.34, cx + 4.34, cz - 4.34, cz + 4.34, -1.3, true, -0.07);
             addWaterPlane(ctx, cx - 4.34, cx + 4.34, cz - 4.34, cz + 4.34, -0.07, true);
-            addChunkCollider(ctx, cx - 4.42, cx + 4.42, cz - 4.42, cz + 4.42);
+
+            addPoolLadder(ctx, { x: cx - 4.34, z: cz, dirX: 1, dirZ: 0, topY: 0.06, bottomY: -1.3, rusted: true });
+            addPoolLadder(ctx, { x: cx + 4.34, z: cz, dirX: -1, dirZ: 0, topY: 0.06, bottomY: -1.3, rusted: true });
+            addPoolDrainGrate(ctx, cx, cz, -1.3);
+
             [-4.42, 4.42].forEach((rz) =>
               addHandrail(
                 ctx,
@@ -3363,7 +3783,7 @@
                   { x: cx + 3.8, y: 0.06, z: cz + rz },
                 ],
                 0.84,
-                false
+                true
               )
             );
           } else {
@@ -3739,6 +4159,24 @@
           });
         }
 
+        playLadderStep() {
+          if (!this.enabled || this.muted || !this.ctx || !this.noiseBuffer) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(420 + Math.random() * 90, now);
+          osc.frequency.exponentialRampToValueAtTime(165, now + 0.085);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(0.055, now + 0.006);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+          osc.connect(g);
+          g.connect(this.masterGain);
+          g.connect(this.reverbNode);
+          osc.start(now);
+          osc.stop(now + 0.11);
+        }
+
         playTeleportWarp() {
           if (!this.enabled || this.muted || !this.ctx || !this.reverbNode) return;
           const now = this.ctx.currentTime;
@@ -3779,6 +4217,7 @@
         vx: 0,
         vz: 0,
         inWater: false,
+        climbingLadder: false,
         walkPhase: 0,
         lastStepHalfCycle: 0,
       };
@@ -4055,11 +4494,12 @@
         const gx = Math.round(x / CHUNK_SIZE);
         const gz = Math.round(z / CHUNK_SIZE);
         const chunk = chunks.get(`${gx},${gz}`);
-        if (!chunk) return { floorY: 0, inWater: false };
+        if (!chunk) return { floorY: 0, rawFloorY: 0, inWater: false, waterY: 0, isDeep: false };
 
         let bestArea = Infinity;
         let bestFloor = 0;
         let inWater = false;
+        let waterY = 0;
 
         const zones = chunk.floorZones;
         for (let i = 0; i < zones.length; i++) {
@@ -4069,10 +4509,39 @@
               bestArea = f.area;
               bestFloor = f.floorY;
               inWater = f.isWater;
+              waterY = f.waterY;
             }
           }
         }
-        return { floorY: bestFloor, inWater };
+        const isDeep = inWater && waterY - bestFloor > 0.55;
+        const effectiveFloorY = isDeep ? Math.max(bestFloor, waterY - 1.15) : bestFloor;
+        return { floorY: effectiveFloorY, rawFloorY: bestFloor, inWater, waterY, isDeep };
+      }
+
+      function findNearbyLadder(x, z, maxDist = 1.06) {
+        const pgx = Math.round(x / CHUNK_SIZE);
+        const pgz = Math.round(z / CHUNK_SIZE);
+        let closest = null;
+        let bestDistSq = maxDist * maxDist;
+
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oz = -1; oz <= 1; oz++) {
+            const chunk = chunks.get(`${pgx + ox},${pgz + oz}`);
+            if (!chunk || !chunk.ladders || chunk.ladders.length === 0) continue;
+            for (let i = 0; i < chunk.ladders.length; i++) {
+              const l = chunk.ladders[i];
+              const lim = Math.min(maxDist, l.radius || maxDist);
+              const dx = x - l.x;
+              const dz = z - l.z;
+              const dSq = dx * dx + dz * dz;
+              if (dSq <= lim * lim && dSq < bestDistSq) {
+                bestDistSq = dSq;
+                closest = l;
+              }
+            }
+          }
+        }
+        return closest;
       }
 
       function getActiveSpawn() {
@@ -4093,6 +4562,7 @@
         player.vx = 0;
         player.vz = 0;
         player.inWater = false;
+        player.climbingLadder = false;
         player.walkPhase = 0;
         player.lastStepHalfCycle = 0;
         levelCompletedTriggered = false;
@@ -4555,15 +5025,38 @@
         const dirX = -sinY * inputForward + cosY * inputStrafe;
         const dirZ = -cosY * inputForward - sinY * inputStrafe;
 
-        const maxSpeed = player.inWater ? 2.18 : 3.35;
+        const prevX = player.x;
+        const prevZ = player.z;
+        const prevFloor = sampleFloorState(prevX, prevZ);
+
+        const maxSpeed = player.inWater ? (prevFloor.isDeep ? 1.88 : 2.22) : 3.35;
         const targetVx = dirX * maxSpeed;
         const targetVz = dirZ * maxSpeed;
 
         player.vx = THREE.MathUtils.damp(player.vx, targetVx, 9.5, dt);
         player.vz = THREE.MathUtils.damp(player.vz, targetVz, 9.5, dt);
 
-        player.x += player.vx * dt;
-        player.z += player.vz * dt;
+        // One-way deep pool walls: dropping into any pool is open, climbing out requires a ladder
+        const isWallBlocked = (fromX, fromZ, fromState, toX, toZ) => {
+          const toState = sampleFloorState(toX, toZ);
+          if (toState.floorY <= fromState.floorY + 0.48) return false;
+          return !findNearbyLadder(fromX, fromZ, 1.06) && !findNearbyLadder(toX, toZ, 1.06);
+        };
+
+        let nextX = prevX + player.vx * dt;
+        if (isWallBlocked(prevX, prevZ, prevFloor, nextX, prevZ)) {
+          nextX = prevX;
+          player.vx = 0;
+        }
+        const midFloor = sampleFloorState(nextX, prevZ);
+        let nextZ = prevZ + player.vz * dt;
+        if (isWallBlocked(nextX, prevZ, midFloor, nextX, nextZ)) {
+          nextZ = prevZ;
+          player.vz = 0;
+        }
+
+        player.x = nextX;
+        player.z = nextZ;
 
         // Stream surrounding chunks dynamically before collision & floor sampling
         updateChunks(false);
@@ -4571,22 +5064,45 @@
         checkLevelPortals(dt);
 
         const floorState = sampleFloorState(player.x, player.z);
+        const ladder = findNearbyLadder(player.x, player.z, 1.06);
+        let targetFloorY = floorState.floorY;
+        let climbingNow = false;
+
+        if (ladder) {
+          const dPool = (player.x - ladder.edgeX) * ladder.dirX + (player.z - ladder.edgeZ) * ladder.dirZ;
+          if (floorState.isDeep || (player.climbingLadder && dPool > -0.18)) {
+            const inputTowardDeck = dirX * -ladder.dirX + dirZ * -ladder.dirZ;
+            if (dPool < 0.78 && (inputTowardDeck > 0.08 || player.floorY > floorState.floorY + 0.25)) {
+              climbingNow = true;
+              const climbT = THREE.MathUtils.clamp(1.0 - dPool / 0.85, 0.28, 1.0);
+              targetFloorY = THREE.MathUtils.lerp(floorState.floorY, ladder.topY, climbT);
+              if (inputTowardDeck > 0.25 && dPool > -0.15) {
+                player.x += -ladder.dirX * dt * 0.65;
+                player.z += -ladder.dirZ * dt * 0.65;
+              }
+            }
+          }
+        }
+        player.climbingLadder = climbingNow;
+
         const wasInWater = player.inWater;
         player.inWater = floorState.inWater;
         if (player.inWater !== wasInWater && gameStarted) {
           audio.playStep(true);
         }
 
-        player.floorY = THREE.MathUtils.damp(player.floorY, floorState.floorY, 11, dt);
+        player.floorY = THREE.MathUtils.damp(player.floorY, targetFloorY, climbingNow ? 8.5 : 11, dt);
 
         const moveSpeed = Math.hypot(player.vx, player.vz);
-        if (moveSpeed > 0.25) {
-          const strideRate = player.inWater ? 4.4 : 6.1;
-          player.walkPhase += dt * strideRate * Math.min(1.15, moveSpeed / maxSpeed);
+        if (moveSpeed > 0.25 || climbingNow) {
+          const strideRate = climbingNow ? 5.8 : player.inWater ? 4.4 : 6.1;
+          const strideScale = climbingNow ? 1.0 : Math.min(1.15, moveSpeed / maxSpeed);
+          player.walkPhase += dt * strideRate * strideScale;
           const halfCycle = Math.floor(player.walkPhase / Math.PI);
           if (halfCycle !== player.lastStepHalfCycle) {
             player.lastStepHalfCycle = halfCycle;
-            audio.playStep(player.inWater);
+            if (climbingNow) audio.playLadderStep();
+            else audio.playStep(player.inWater);
           }
         } else {
           player.vx = Math.abs(player.vx) < 0.01 ? 0 : player.vx;
@@ -4596,8 +5112,9 @@
         const bobAmp = reducedMotion ? 0 : Math.min(1, moveSpeed / 2.6) * (player.inWater ? 0.022 : 0.028);
         const bobY = Math.sin(player.walkPhase * 2) * bobAmp;
         const bobX = Math.cos(player.walkPhase) * bobAmp * 0.35;
+        const floatBob = !reducedMotion && floorState.isDeep && !climbingNow ? Math.sin(elapsedTotal * 1.9) * 0.018 : 0;
 
-        const targetEyeY = player.floorY + EYE_HEIGHT + bobY;
+        const targetEyeY = player.floorY + EYE_HEIGHT + bobY + floatBob;
         player.y = THREE.MathUtils.damp(player.y, targetEyeY, 16, dt);
 
         camera.position.set(player.x + cosY * bobX, player.y, player.z - sinY * bobX);
